@@ -20,8 +20,6 @@ import {
   lessonViewer,
   renderThread,
 } from "~/modules/lesson-viewer/index.server";
-import { quizzes } from "~/db/schema";
-import { eq } from "drizzle-orm";
 import { renderMarkdown } from "~/lib/markdown.server";
 import { data, isRouteErrorResponse, Link } from "react-router";
 import { z } from "zod";
@@ -52,6 +50,15 @@ const saveNoteSchema = z.object({
       MAX_NOTE_LENGTH,
       `Your note is over ${MAX_NOTE_LENGTH.toLocaleString("en")} characters, so it was not saved.`
     ),
+});
+
+const submitQuizSchema = z.object({
+  quizId: z.coerce.number().int().positive(),
+});
+
+const answerSchema = z.object({
+  questionId: z.coerce.number().int().positive(),
+  optionId: z.coerce.number().int().positive(),
 });
 
 const deleteCommentSchema = z.object({
@@ -96,6 +103,7 @@ const {
   getCommentById,
   getLessonThread,
   getQuizByLessonId,
+  getQuizForLesson,
   getQuizWithQuestions,
   getBestAttempt,
   computeResult,
@@ -427,26 +435,25 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
+    const parsed = parseFormData(formData, submitQuizSchema);
+    if (!parsed.success) {
       throw data("Invalid quiz ID", { status: 400 });
     }
-    // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
-    // posting its id to this route.
-    const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
-    if (!quiz || quiz.lessonId !== lessonId) {
+    const { quizId } = parsed.data;
+    if (!getQuizForLesson(quizId, lessonId)) {
       throw data("Quiz not found", { status: 404 });
     }
 
-    // Collect answers: form fields named "question-{questionId}" with value = optionId
+    // Form fields are named "question-{questionId}", valued by option id.
     const selectedAnswers: Record<number, number> = {};
     for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
+      if (!key.startsWith("question-")) continue;
+      const answer = answerSchema.safeParse({
+        questionId: key.slice("question-".length),
+        optionId: value,
+      });
+      if (answer.success) {
+        selectedAnswers[answer.data.questionId] = answer.data.optionId;
       }
     }
 

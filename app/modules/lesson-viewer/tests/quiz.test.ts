@@ -43,6 +43,16 @@ describe("reading a quiz", () => {
     expect(env.viewer.getQuizByLessonId(9999)).toBeUndefined();
   });
 
+  it("finds a quiz by id only within its own lesson", () => {
+    const { quiz } = addQuiz(env.db, lessonId, []);
+    const mod = addModule(env.db, env.base.course.id, 2);
+    const otherLessonId = addLesson(env.db, mod.id, 1).id;
+
+    expect(env.viewer.getQuizForLesson(quiz.id, lessonId)?.id).toBe(quiz.id);
+    expect(env.viewer.getQuizForLesson(quiz.id, otherLessonId)).toBeUndefined();
+    expect(env.viewer.getQuizForLesson(9999, lessonId)).toBeUndefined();
+  });
+
   it("loads questions in order with their options", () => {
     const { quiz, questions } = addQuiz(env.db, lessonId, [
       { type: QuestionType.MultipleChoice, options: [true, false, false] },

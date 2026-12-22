@@ -20,6 +20,7 @@ import {
   computeResult,
   getBestAttempt,
   getQuizByLessonId,
+  getQuizForLesson,
   getQuizWithQuestions,
 } from "./lib/quiz";
 
@@ -73,6 +74,9 @@ export function createLessonViewer(database: Db) {
 
     getQuizByLessonId: (lessonId: number) =>
       getQuizByLessonId(database, lessonId),
+    /** Undefined when the quiz is in another lesson, so its id can't reach it. */
+    getQuizForLesson: (quizId: number, lessonId: number) =>
+      getQuizForLesson(database, quizId, lessonId),
     getQuizWithQuestions: (quizId: number) =>
       getQuizWithQuestions(database, quizId),
     getBestAttempt: (userId: number, quizId: number) =>
