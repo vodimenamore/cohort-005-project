@@ -181,6 +181,21 @@ describe("computeResult", () => {
     expect(logged).toHaveBeenCalled();
     logged.mockRestore();
   });
+
+  it("records nothing when an answer cannot be written", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { quiz, questions } = addQuiz(env.db, lessonId, [
+      { type: QuestionType.MultipleChoice, options: [true] },
+      { type: QuestionType.MultipleChoice, options: [true] },
+    ]);
+    const result = env.viewer.computeResult(userId, quiz.id, {
+      [questions[0].id]: questions[0].optionIds[0],
+      [questions[1].id]: 9999,
+    });
+    expect(result).toBeNull();
+    expect(env.viewer.getBestAttempt(userId, quiz.id)).toBeUndefined();
+    logged.mockRestore();
+  });
 });
 
 describe("getBestAttempt", () => {
