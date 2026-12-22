@@ -182,6 +182,26 @@ describe("computeResult", () => {
     logged.mockRestore();
   });
 
+  it("counts only the first option marked correct", () => {
+    const { quiz, questions } = addQuiz(env.db, lessonId, [
+      { type: QuestionType.MultipleChoice, options: [false, true, true] },
+    ]);
+    const [question] = questions;
+
+    const first = env.viewer.computeResult(userId, quiz.id, {
+      [question.id]: question.optionIds[1],
+    });
+    const second = env.viewer.computeResult(userId, quiz.id, {
+      [question.id]: question.optionIds[2],
+    });
+
+    expect(first?.questionResults[0].correct).toBe(true);
+    expect(second?.questionResults[0]).toMatchObject({
+      correct: false,
+      correctOptionId: question.optionIds[1],
+    });
+  });
+
   it("records nothing when an answer cannot be written", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { quiz, questions } = addQuiz(env.db, lessonId, [

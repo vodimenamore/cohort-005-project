@@ -1,5 +1,4 @@
 import {
-  QuestionType,
   quizzes,
   quizQuestions,
   quizOptions,
@@ -33,20 +32,17 @@ export function getQuizWithQuestions(db: Db, quizId: number) {
     .orderBy(quizQuestions.position)
     .all();
 
-  const options =
-    questions.length === 0
-      ? []
-      : db
-          .select()
-          .from(quizOptions)
-          .where(
-            inArray(
-              quizOptions.questionId,
-              questions.map((q) => q.id)
-            )
-          )
-          .orderBy(quizOptions.id)
-          .all();
+  const options = db
+    .select()
+    .from(quizOptions)
+    .where(
+      inArray(
+        quizOptions.questionId,
+        questions.map((q) => q.id)
+      )
+    )
+    .orderBy(quizOptions.id)
+    .all();
   const questionsWithOptions = questions.map((question) => ({
     ...question,
     options: options.filter((o) => o.questionId === question.id),
@@ -91,25 +87,21 @@ export type QuizSubmission = {
 
 type Question = typeof quizQuestions.$inferSelect;
 
-const GRADED_TYPES: readonly string[] = [
-  QuestionType.MultipleChoice,
-  QuestionType.TrueFalse,
-];
-
-/** The correct option id for each graded question, in one query. */
+/**
+ * The correct option id for each question, in one query. A question with
+ * several options marked correct counts only its first.
+ */
 function findCorrectOptionIds(db: Db, questions: Question[]) {
-  const graded = questions
-    .filter((q) => GRADED_TYPES.includes(q.questionType))
-    .map((q) => q.id);
   const correctOptionIds = new Map<number, number>();
-  if (graded.length === 0) return correctOptionIds;
-
   const correct = db
     .select({ id: quizOptions.id, questionId: quizOptions.questionId })
     .from(quizOptions)
     .where(
       and(
-        inArray(quizOptions.questionId, graded),
+        inArray(
+          quizOptions.questionId,
+          questions.map((q) => q.id)
+        ),
         eq(quizOptions.isCorrect, true)
       )
     )
