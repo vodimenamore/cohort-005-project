@@ -11,6 +11,7 @@ import {
 let env: ReturnType<typeof setUp>;
 let lessonIds: number[];
 let userId: number;
+const NOW = new Date("2026-03-01T12:00:00.000Z");
 
 beforeEach(() => {
   env = setUp();
@@ -32,26 +33,26 @@ describe("lesson progress", () => {
   });
 
   it("marks a new lesson complete with a completion time", () => {
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
     const progress = env.viewer.getLessonProgress(userId, lessonIds[0]);
     expect(progress?.status).toBe(LessonProgressStatus.Completed);
-    expect(progress?.completedAt).not.toBeNull();
+    expect(progress?.completedAt).toBe(NOW.toISOString());
   });
 
   it("completes a lesson already in progress without a second row", () => {
     env.viewer.markLessonInProgress(userId, lessonIds[0]);
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
     const rows = env.viewer.getLessonProgressForCourse(
       userId,
       env.base.course.id
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].status).toBe(LessonProgressStatus.Completed);
-    expect(rows[0].completedAt).not.toBeNull();
+    expect(rows[0].completedAt).toBe(NOW.toISOString());
   });
 
   it("leaves a completed lesson completed when it is opened again", () => {
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
     const again = env.viewer.markLessonInProgress(userId, lessonIds[0]);
     expect(again.status).toBe(LessonProgressStatus.Completed);
     expect(env.viewer.getLessonProgress(userId, lessonIds[0])?.status).toBe(
@@ -68,9 +69,9 @@ describe("lesson progress", () => {
   });
 
   it("lists only this Student's progress in this course", () => {
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
     env.viewer.markLessonInProgress(userId, lessonIds[1]);
-    env.viewer.markLessonComplete(env.base.instructor.id, lessonIds[0]);
+    env.viewer.markLessonComplete(env.base.instructor.id, lessonIds[0], NOW);
 
     const rows = env.viewer.getLessonProgressForCourse(
       userId,
@@ -84,8 +85,8 @@ describe("lesson progress", () => {
 
   it("leaves out progress on another course's lessons", () => {
     const other = addOtherCourseLesson(env.db, env.base);
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
-    env.viewer.markLessonComplete(userId, other.lesson.id);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
+    env.viewer.markLessonComplete(userId, other.lesson.id, NOW);
 
     expect(
       env.viewer
@@ -100,7 +101,7 @@ describe("lesson progress", () => {
   });
 
   it("lists nothing for a course with no modules", () => {
-    env.viewer.markLessonComplete(userId, lessonIds[0]);
+    env.viewer.markLessonComplete(userId, lessonIds[0], NOW);
     expect(env.viewer.getLessonProgressForCourse(userId, 9999)).toEqual([]);
   });
 
@@ -108,7 +109,11 @@ describe("lesson progress", () => {
     const other = setUp();
     addModule(other.db, other.base.course.id, 1);
     const elsewhere = addOtherCourseLesson(other.db, other.base);
-    other.viewer.markLessonComplete(other.base.user.id, elsewhere.lesson.id);
+    other.viewer.markLessonComplete(
+      other.base.user.id,
+      elsewhere.lesson.id,
+      NOW
+    );
 
     expect(
       other.viewer.getLessonProgressForCourse(
