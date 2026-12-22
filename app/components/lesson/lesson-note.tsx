@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
 import { cn, formatRelativeTime } from "~/lib/utils";
-import { noteDraftStatus } from "~/modules/lesson-notes";
+import { noteDraftStatus, type NoteDraftStatus } from "~/modules/lesson-notes";
 
 export type SavedNote = { body: string; updatedAt: string } | null;
 
@@ -43,7 +43,7 @@ export function LessonNote({ note }: { note: SavedNote }) {
 
             <NoteSaveState
               error={error}
-              unsaved={status.unsaved}
+              status={status}
               updatedAt={note?.updatedAt}
             />
 
@@ -77,15 +77,23 @@ function NoteHeader() {
 
 function NoteSaveState({
   error,
-  unsaved,
+  status,
   updatedAt,
 }: {
   error: string | undefined;
-  unsaved: boolean;
+  status: NoteDraftStatus;
   updatedAt: string | undefined;
 }) {
   if (error) return <span className="text-sm text-destructive">{error}</span>;
-  if (unsaved) {
+  // Save is disabled for an emptied Note, so say why rather than leave it dead.
+  if (status.unsaved && status.empty) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        A note can't be empty
+      </span>
+    );
+  }
+  if (status.unsaved) {
     return (
       <span className="text-xs text-muted-foreground">Unsaved changes</span>
     );
